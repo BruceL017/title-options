@@ -7,6 +7,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SKILL_ROOT = REPO_ROOT / "title-options"
 SKILL_MD = SKILL_ROOT / "SKILL.md"
 TITLE_SYSTEM = SKILL_ROOT / "references" / "title-system.md"
+CONTENT_ROUTING = SKILL_ROOT / "references" / "content-routing.md"
 PLATFORM_PLAYBOOKS = SKILL_ROOT / "references" / "platform-playbooks.md"
 
 SOURCES = (
@@ -17,6 +18,7 @@ SOURCES = (
     "majiabin2020/xinzhiyuan-title-craft@84e2e84c7b28ab3e554f3fbdbfcb4ec8dc49ed19",
     "ren644/xhs-title-skill@9800f8aee0adda4eee0503776ecb907b3c9ffb8e",
     "sungwong/wq-gzh-title@ad7a6e2ac4ad6f5389b5885ec1df0af06f1467d8",
+    "liucongg/liucong-skills@d488b68613e05d70d0283f23bd7eec63b21c1697",
 )
 
 
@@ -36,8 +38,11 @@ class SkillContractTests(unittest.TestCase):
     def setUpClass(cls):
         cls.skill = read(SKILL_MD)
         cls.title_system = read(TITLE_SYSTEM)
+        cls.content_routing = read(CONTENT_ROUTING) if CONTENT_ROUTING.is_file() else ""
         cls.playbooks = read(PLATFORM_PLAYBOOKS)
-        cls.corpus = "\n".join((cls.skill, cls.title_system, cls.playbooks))
+        cls.corpus = "\n".join(
+            (cls.skill, cls.title_system, cls.content_routing, cls.playbooks)
+        )
 
     def assertSemantic(self, pattern, text=None, message=None):
         self.assertRegex(
@@ -56,6 +61,7 @@ class SkillContractTests(unittest.TestCase):
             SKILL_MD,
             SKILL_ROOT / "agents" / "openai.yaml",
             TITLE_SYSTEM,
+            CONTENT_ROUTING,
             PLATFORM_PLAYBOOKS,
             SKILL_ROOT / "LICENSE",
             SKILL_ROOT / "NOTICE",
@@ -91,14 +97,24 @@ class SkillContractTests(unittest.TestCase):
                     f"missing exclusion surface: {excluded}",
                 )
 
-    def test_skill_references_existing_playbooks(self):
+    def test_skill_references_existing_playbooks_in_required_order(self):
         for relative in (
             "references/title-system.md",
+            "references/content-routing.md",
             "references/platform-playbooks.md",
         ):
             with self.subTest(relative=relative):
                 self.assertIn(relative, self.skill)
                 self.assertTrue((SKILL_ROOT / relative).is_file())
+        positions = [
+            self.skill.index(relative)
+            for relative in (
+                "references/title-system.md",
+                "references/content-routing.md",
+                "references/platform-playbooks.md",
+            )
+        ]
+        self.assertEqual(positions, sorted(positions))
 
     def test_openai_metadata_contract(self):
         metadata = read(SKILL_ROOT / "agents" / "openai.yaml")
@@ -126,6 +142,16 @@ class SkillContractTests(unittest.TestCase):
                 self.assertEqual(notice.count(source), 1)
         commits = re.findall(r"@[0-9a-f]{40}\b", notice)
         self.assertEqual(len(commits), len(SOURCES))
+
+    def test_notice_describes_new_source_as_method_only_apache_research(self):
+        notice = read(REPO_ROOT / "NOTICE")
+        source_block = notice[notice.index(SOURCES[-1]) :]
+        self.assertRegex(source_block, re.compile(r"Apache-2\.0", re.IGNORECASE))
+        self.assertSemantic(
+            r"(?:method-level|方法级|方法层).{0,160}"
+            r"(?:no|不|未).{0,100}(?:templates?|模板|examples?|样例|经验数据|historical data)",
+            text=source_block,
+        )
 
     def test_fact_gate_forbids_unearned_claims(self):
         self.assertSemantic(
@@ -159,6 +185,10 @@ class SkillContractTests(unittest.TestCase):
     def test_input_guard_accepts_only_pasted_text_or_one_markdown_file(self):
         self.assertSemantic(r"(?:粘贴|pasted).{0,80}(?:\.md|Markdown)")
         self.assertSemantic(r"(?:一个|one|exactly one).{0,60}(?:输入|来源|source)")
+        self.assertSemantic(
+            r"(?:multiple|多个).{0,80}(?:articles?|fragments?|\.md|文章|片段)"
+            r".{0,120}(?:choose exactly one source|只选择一个来源)"
+        )
         self.assertSemantic(r"(?:不接受|拒绝|reject|unsupported).{0,120}(?:URL|DOCX|PDF|TXT)")
         for unsupported in ("URL", "DOCX", "PDF", "TXT"):
             with self.subTest(unsupported=unsupported):
@@ -210,6 +240,11 @@ class SkillContractTests(unittest.TestCase):
     def test_old_title_path_has_two_five_title_groups(self):
         self.assertSemantic(r"保留方向优化.{0,80}(?:5|五)")
         self.assertSemantic(r"换策略重写.{0,80}(?:5|五)")
+        self.assertSemantic(
+            r"old-title Weibo recommendation.{0,220}\[branch\].{0,100}"
+            r"first-line hook.{0,100}topic phrase",
+            text=self.title_system,
+        )
 
     def test_selected_titles_cover_multiple_strategies(self):
         self.assertSemantic(r"单平台.{0,140}(?:至少|minimum|at least).{0,20}(?:4|四).{0,30}策略")
@@ -223,6 +258,193 @@ class SkillContractTests(unittest.TestCase):
             r"(?:Count diversity|多样性计数).{0,80}(?:only|只).{0,60}"
             r"(?:canonical|ID)"
         )
+
+    def test_content_profile_has_fixed_internal_fields_without_new_questions(self):
+        self.assertIn("ContentProfile", self.content_routing)
+        for field in (
+            "primary_content_type",
+            "target_reader",
+            "reader_problem",
+            "core_result_or_conclusion",
+            "strongest_evidence",
+            "deliverable",
+            "voice_mode",
+            "time_dependency",
+            "evergreen_applicable",
+        ):
+            with self.subTest(field=field):
+                self.assertIn(field, self.content_routing)
+        self.assertIn("unknown", self.content_routing)
+        self.assertIn("not_present", self.content_routing)
+        self.assertSemantic(
+            r"ContentProfile.{0,500}(?:不得|不|never|must not).{0,80}"
+            r"(?:新增|额外|additional|extra).{0,30}(?:追问|question|clarification)",
+            text=self.content_routing,
+        )
+
+    def test_exactly_one_primary_content_type_uses_fixed_decision_order(self):
+        content_types = (
+            "TUTORIAL_WORKFLOW",
+            "COMPARISON_BENCHMARK",
+            "PRODUCT_REVIEW",
+            "RESEARCH_EXPLAINER",
+            "OPEN_SOURCE_PROJECT",
+            "NEWS_RELEASE",
+            "CASE_EXPERIENCE",
+            "RESOURCE_LIST",
+            "OPINION_ANALYSIS",
+        )
+        for content_type in content_types:
+            with self.subTest(content_type=content_type):
+                self.assertIn(content_type, self.content_routing)
+        self.assertSemantic(
+            r"(?:exactly one|只能选择一个|且仅一个|一个主类型).{0,80}"
+            r"(?:primary_content_type|主类型)",
+            text=self.content_routing,
+        )
+        self.assertSemantic(
+            r"(?:用户明确|user explicitly).{0,120}(?:正文|source|body).{0,60}"
+            r"(?:支持|support).{0,80}(?:采用|use|accept)",
+            text=self.content_routing,
+        )
+        positions = [self.content_routing.find(content_type) for content_type in content_types]
+        self.assertTrue(all(position >= 0 for position in positions))
+        self.assertEqual(
+            positions,
+            sorted(positions),
+            "the normative single-type decision tree must retain the approved priority",
+        )
+        self.assertSemantic(
+            r"OPINION_ANALYSIS.{0,100}(?:兜底|fallback)",
+            text=self.content_routing,
+        )
+
+    def test_content_types_prioritize_approved_canonical_strategies(self):
+        expected = {
+            "TUTORIAL_WORKFLOW": ("VALUE_FIRST", "STRUCTURED_LIST", "PROBLEM_ANSWER"),
+            "COMPARISON_BENCHMARK": ("CONTRAST", "EVIDENCE_LED", "DECISION_GUIDE"),
+            "PRODUCT_REVIEW": ("EVIDENCE_LED", "DECISION_GUIDE", "BOUNDARY_CLARITY"),
+            "RESEARCH_EXPLAINER": ("EVIDENCE_LED", "MECHANISM", "UNCERTAINTY_EXPLAINER"),
+            "OPEN_SOURCE_PROJECT": ("ENTITY_CHANGE", "VALUE_FIRST", "IMPACT_SCOPE"),
+            "NEWS_RELEASE": ("ENTITY_CHANGE", "IMPACT_SCOPE", "SEARCH_EXACT"),
+            "CASE_EXPERIENCE": ("EVIDENCE_LED", "PERSPECTIVE", "BOUNDARY_CLARITY"),
+            "RESOURCE_LIST": ("STRUCTURED_LIST", "VALUE_FIRST", "SEARCH_EXACT"),
+            "OPINION_ANALYSIS": ("PERSPECTIVE", "TENSION_GAP", "CONTRAST"),
+        }
+        for content_type, strategies in expected.items():
+            with self.subTest(content_type=content_type):
+                row = next(
+                    (
+                        line
+                        for line in self.content_routing.splitlines()
+                        if content_type in line and all(strategy in line for strategy in strategies)
+                    ),
+                    None,
+                )
+                self.assertIsNotNone(
+                    row, f"missing approved strategy mapping for {content_type}"
+                )
+        self.assertSemantic(
+            r"min\(3,\s*target,\s*surviving_type_preferred_id_count\)",
+            text=self.content_routing,
+        )
+        self.assertSemantic(
+            r"(?:不是|不成为|does not become|not).{0,80}(?:事实门禁|fact gate)",
+            text=self.content_routing,
+        )
+
+    def test_factual_form_mechanics_are_hard_gates(self):
+        hard_gate_requirements = (
+            r"(?:疑问|question).{0,100}(?:正文|source|article).{0,60}(?:回答|answer)",
+            r"(?:第一人称|first.person).{0,100}(?:作者|author).{0,60}(?:经历|experience|行动|action)",
+            r"(?:数字清单|numbered list).{0,100}(?:精确|exact).{0,40}(?:条目|items?)",
+            r"(?:附源码|附教程|附提示词|source code|tutorial|prompt).{0,100}(?:对应|corresponding).{0,50}(?:资源|deliverable)",
+            r"(?:对比|纠正|comparison|corrective).{0,100}(?:双方|both sides).{0,50}(?:事实|support)",
+        )
+        for requirement in hard_gate_requirements:
+            with self.subTest(requirement=requirement):
+                self.assertSemantic(requirement, text=self.content_routing)
+        self.assertSemantic(
+            r"(?:硬门禁|hard gates?).{0,500}(?:疑问|question).{0,500}"
+            r"(?:第一人称|first.person).{0,500}(?:数字清单|numbered list)",
+            text=self.content_routing,
+        )
+
+    def test_style_mechanics_only_affect_generation_and_ranking(self):
+        for mechanism in (
+            r"(?:明确结论|clear conclusion).{0,80}(?:肯定句|affirmative)",
+            r"(?:一个|one).{0,30}(?:主承诺|main promise)",
+            r"(?:第二分句|second clause).{0,80}(?:证据|evidence).{0,80}(?:结果|result).{0,80}(?:交付物|deliverable)",
+            r"(?:实体|entity).{0,80}(?:核心变化|core change).{0,50}(?:前置|front)",
+            r"(?:标点|punctuation).{0,40}(?:克制|restrain)",
+            r"(?:语气|tone).{0,60}voice_mode",
+        ):
+            with self.subTest(mechanism=mechanism):
+                self.assertSemantic(mechanism, text=self.content_routing)
+        self.assertSemantic(
+            r"(?:只|only).{0,60}(?:生成|generation).{0,40}(?:排序|ranking)",
+            text=self.content_routing,
+        )
+        self.assertSemantic(
+            r"(?:不替代|不得替代|never replace|does not replace).{0,60}"
+            r"(?:平台)?(?:硬门禁|hard gates?)",
+            text=self.content_routing,
+        )
+
+    def test_hidden_candidate_lanes_and_conditional_evergreen_contract(self):
+        for lane in (
+            "ACCURATE_CLEAR",
+            "PLATFORM_NATIVE",
+            "INFORMATION_DENSE",
+            "EVERGREEN",
+        ):
+            with self.subTest(lane=lane):
+                self.assertIn(lane, self.content_routing)
+        self.assertSemantic(
+            r"(?:lanes?|通道).{0,180}(?:不展示|不得展示|hidden|never display)",
+            text=self.content_routing,
+        )
+        self.assertSemantic(
+            r"(?:lanes?|通道).{0,220}(?:不参与|不计入|not counted).{0,80}"
+            r"canonical(?:_strategy_id)?",
+            text=self.content_routing,
+        )
+        self.assertSemantic(
+            r"time_dependency`?\s*!=\s*`?intrinsic.{0,160}"
+            r"(?:每个桶|each bucket).{0,80}(?:至少|at least).{0,20}2.{0,40}EVERGREEN",
+            text=self.content_routing,
+        )
+        self.assertSemantic(
+            r"time_dependency.{0,80}intrinsic.{0,160}"
+            r"evergreen_applicable`?.{0,20}false.{0,160}"
+            r"(?:不强行|不得强行|do not force|must not force)",
+            text=self.content_routing,
+        )
+
+    def test_content_routing_internals_do_not_change_public_output_schema(self):
+        self.assertSemantic(
+            r"(?:输出|public output|output).{0,120}(?:不变|unchanged)",
+            text=self.content_routing,
+        )
+        self.assertSemantic(
+            r"(?:不得展示|不展示|never display|never render|must not expose).{0,160}"
+            r"(?:ContentProfile|primary_content_type|portfolio_lane|候选通道)",
+            text=self.content_routing,
+        )
+        schemas = self.title_system.split(
+            "## 11. Stable Output Schemas / 稳定输出结构", 1
+        )[1].split("## 12. Completion Conditions / 完成条件", 1)[0]
+        for internal_field in (
+            "ContentProfile",
+            "primary_content_type",
+            "portfolio_lane",
+            "ACCURATE_CLEAR",
+            "PLATFORM_NATIVE",
+            "INFORMATION_DENSE",
+            "EVERGREEN",
+        ):
+            with self.subTest(internal_field=internal_field):
+                self.assertNotIn(internal_field, schemas)
 
     def test_zero_target_old_title_branch_is_omitted(self):
         self.assertSemantic(
@@ -296,6 +518,26 @@ class SkillContractTests(unittest.TestCase):
     def test_web_verification_is_opt_in_and_cannot_create_facts(self):
         self.assertSemantic(r"(?:最新|热点|核验).{0,100}(?:才|only|按需).{0,40}(?:联网|web)")
         self.assertSemantic(r"(?:缺少联网能力|无法联网|web unavailable).{0,100}(?:不得|禁止|must not).{0,60}(?:补写|新增|invent).{0,30}(?:外部)?事实")
+        for scope in ("ARTICLE_FACT", "BRAND_STYLE", "PLATFORM_RULE"):
+            with self.subTest(scope=scope):
+                self.assertIn(scope, self.title_system)
+        self.assertSemantic(
+            r"ARTICLE_FACT.{0,180}externally_verified",
+            text=self.title_system,
+        )
+        self.assertSemantic(
+            r"(?:BRAND_STYLE|PLATFORM_RULE).{0,120}(?:never enter|绝不进入).{0,40}"
+            r"(?:Fact Card|事实卡)",
+            text=self.title_system,
+        )
+        self.assertSemantic(
+            r"(?:every scope|三种范围).{0,80}(?:Verification Sources|核验来源)",
+            text=self.title_system,
+        )
+        self.assertSemantic(
+            r"Verified claim.{0,180}(?:outcome-neutral|不预设结果).{0,180}Result",
+            text=self.title_system,
+        )
 
     def test_legacy_skill_name_is_absent(self):
         legacy_name = "-".join(("content", "topics"))

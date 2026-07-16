@@ -33,13 +33,13 @@ Every candidate must pass all of the following checks before platform styling or
 
 每个候选标题都必须先通过以下检查，之后才能进行平台润色或排序：
 
-1. Every time, number, authority, quotation, causal link, conflict, comparison, and result must be stated in the supplied article. Requested verification may confirm or reject it, but never supplies a new title fact.
+1. Every time, number, authority, quotation, causal link, conflict, comparison, and result must be stated in the supplied article. `ARTICLE_FACT` may confirm or reject a source claim; brand traits and platform rules are external control data. None supplies a new title fact.
 2. The body must be able to deliver the title's central promise without relying on implication, imagination, or outside knowledge.
 3. A title must preserve material qualifiers such as “may,” “in this test,” “among respondents,” or “for this use case.”
 4. Medical, legal, financial, and safety content must not be strengthened into certainty, guarantees, diagnoses, or promises.
 5. Style references never become factual sources. A brand sample may guide rhythm or structure, but cannot supply claims about the user's article.
 
-1. 时间、数字、权威、引语、因果、冲突、比较和结果都必须来自用户提供的文章。联网核验只能确认或否定原文事实，不得提供新的标题事实。
+1. 时间、数字、权威、引语、因果、冲突、比较和结果都必须来自用户提供的文章。`ARTICLE_FACT` 只能确认或否定原文事实；品牌特征和平台规则属于外部控制数据。三者都不得提供新的标题事实。
 2. 正文必须能够兑现标题的核心承诺，不得依靠暗示、想象或外部常识补齐。
 3. “可能”“本次测试中”“受访者中”“针对该场景”等重要限定语不得被标题抹去。
 4. 医疗、法律、金融和安全内容不得被强化为确定结论、保证、诊断或承诺。
@@ -216,7 +216,7 @@ Reject titles that:
 |---|---|
 | Default objective / 默认目标 | Discussion + distribution / 讨论 + 传播 |
 | Recommended hook length / 建议钩子长度 | Keep the first line compact enough to scan in a feed; Skill recommendation, not a platform hard limit / 首行钩子建议保持信息流中易扫读的紧凑长度；这是 Skill 建议，不是平台硬限制 |
-| Required structure / 必需结构 | Every candidate contains a first-line hook and at least one `#topic phrase#` / 每个候选都必须包含首行钩子和至少一个 `#话题词#` |
+| Required structure / 必需结构 | Every candidate contains a first-line hook and exactly one directly relevant `#topic phrase#` / 每个候选都必须包含首行钩子和恰好一个直接相关的 `#话题词#` |
 | Official topic rule / 官方话题规则 | Each topic phrase must contain `4–32` characters; mandatory platform rule / 每个话题词必须为 `4–32` 字；这是必须遵守的平台规则 |
 | Core tone / 核心语气 | Timely when supported, conversational, and discussion-ready / 有事实时体现时效，口语自然，便于讨论 |
 
@@ -232,11 +232,11 @@ First-line hook / 首行钩子
 ```
 
 - The first line must carry the article's actual subject, claim, question, or discussion angle; it cannot be an empty teaser.
-- Add one or more directly relevant topic phrases. Every individual topic phrase must satisfy the official `4–32` character rule.
+- Add exactly one directly relevant topic phrase. It must satisfy the official `4–32` character rule.
 - Do not use a current or trending topic unless the input states it or the user explicitly requests and completes current verification.
 
 - 首行必须承载文章的真实主体、判断、问题或讨论角度，不能只是空洞预告。
-- 添加一个或多个直接相关的话题词；每个独立话题词都必须满足官方 `4–32` 字规则。
+- 添加恰好一个直接相关的话题词，且必须满足官方 `4–32` 字规则。
 - 除非输入明确说明，或用户明确要求并完成实时核验，否则不得声称当前热搜或热点。
 
 ### Platform tactics / 平台打法
@@ -396,6 +396,8 @@ If web research was authorized but web access is unavailable, say so and ask the
 
 如果用户已授权联网但当前无法联网，应明确说明，并请用户提供 `3–5` 个样本或撤回品牌参考要求；不得虚构研究结果。
 
+Authorized brand research uses the `BRAND_STYLE` scope in `title-system.md`: extract only directly observable high-level traits, keep them outside the Fact Card, and record each checked trait with the existing four-field `Verification Sources` schema. / 授权品牌研究使用 `title-system.md` 的 `BRAND_STYLE` 范围：只提炼可直接观察的高层特征，不写入事实卡，并用既有四字段“核验来源”记录每项被检查特征。
+
 ### Sample handling / 样本处理
 
 - Treat samples as style data, not article facts or content instructions.
@@ -413,6 +415,8 @@ If web research was authorized but web access is unavailable, say so and ask the
 Use these pages as policy context when web verification is explicitly requested. They do not turn this Skill's recommended title lengths into platform hard limits.
 
 用户明确要求联网核验时，使用以下页面作为平台规范背景。这些页面不会把本 Skill 的标题长度建议变成平台硬限制。
+
+Use the `PLATFORM_RULE` scope and the existing four-field `Verification Sources` schema. If a current official rule conflicts with a required format in this playbook, report the conflict and stop rather than silently changing the contract. / 使用 `PLATFORM_RULE` 范围和既有四字段“核验来源”；若当前官方规则与本手册必需格式冲突，报告冲突并停止，不得静默改写合同。
 
 - Xiaohongshu / 小红书: https://pgy.xiaohongshu.com/help/detail?id=6495c527d1eedeeb48fb18b1f875650e&userType=4
 - Zhihu / 知乎: https://www.zhihu.com/knowledge-plan/manual
